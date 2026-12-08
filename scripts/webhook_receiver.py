@@ -2,7 +2,7 @@
 
 Usage:
     python scripts/webhook_receiver.py                 # always replies OK
-    python scripts/webhook_receiver.py --fail-first 2  # first 2 requests fail, so you can watch retries
+    python scripts/webhook_receiver.py --fail-first 2  # first 2 fail, so you can watch retries
 Then set WEBHOOK_URL=http://127.0.0.1:9000 in .env and restart the worker.
 """
 import argparse

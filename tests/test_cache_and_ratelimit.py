@@ -87,10 +87,10 @@ def test_login_allowed_again_after_window(client, monkeypatch):
 
 def test_register_is_rate_limited(client, monkeypatch):
     monkeypatch.setattr(settings, "register_rate_limit", 2)
-    codes = [
-        client.post("/register", json={"username": f"user{i}", "password": "password123"}).status_code
-        for i in range(3)
-    ]
+    codes = []
+    for i in range(3):
+        body = {"username": f"user{i}", "password": "password123"}
+        codes.append(client.post("/register", json=body).status_code)
     assert codes == [201, 201, 429]
 
 
