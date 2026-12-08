@@ -1,8 +1,24 @@
 # Match Score API
 
+![CI](https://github.com/ssakta-55/FASTAPI-backend-project-new/actions/workflows/ci.yml/badge.svg)
+
 A FastAPI backend for matches, scores and a live leaderboard, with JWT authentication, role-based access, owner-only editing, PostgreSQL, Alembic migrations and automated tests.
 
 **Stack:** Python, FastAPI, SQLAlchemy, Alembic, PostgreSQL, Redis, Celery, WebSockets, Pydantic, JWT (python-jose), bcrypt, pytest
+
+## Architecture
+
+```mermaid
+flowchart LR
+    client["Client / Swagger UI"] -->|HTTP| api["FastAPI API"]
+    client <-->|WebSocket| api
+    api --> db[("PostgreSQL")]
+    api --> cache[("Redis: cache and rate limits")]
+    api -->|queue job| broker[("Queue: Redis or local folder")]
+    broker --> worker["Celery worker"]
+    worker --> hook["Webhook receiver"]
+    worker --> db
+```
 
 ## Run locally
 
@@ -48,13 +64,34 @@ python scripts/ws_listen.py matches/1
 
 Limit: WebSocket connections live inside one server process. Several processes would need Redis Pub/Sub to share messages.
 
+## Run with Docker
+
+```bash
+docker build -t match-api .
+docker run -p 8000:8000 -e SECRET_KEY=change-me match-api
+# the Celery worker uses the same image with a different command:
+docker run -e SECRET_KEY=change-me match-api celery -A app.celery_app worker --loglevel=info
+```
+
+The container creates or updates the tables (`alembic upgrade head`) and then starts the API. Configuration comes from environment variables (see `.env.example`).
+
+## Continuous integration
+
+Every push and pull request runs GitHub Actions (`.github/workflows/ci.yml`):
+
+1. **lint**: `ruff check`
+2. **test**: the pytest suite on Python 3.9 and 3.12, failing if coverage drops below 85%
+3. **integration**: migrations, `alembic check` and a smoke test on a real PostgreSQL and a real Redis
+4. **docker**: builds the image and checks `/health`. On `main` the image is published to GitHub Container Registry.
+
 ## Tests
 
 ```bash
 pytest --cov=app --cov-report=term-missing
+ruff check .
 ```
 
-Tests use an in-memory SQLite database, so they need neither Docker nor PostgreSQL.
+These tests use an in-memory SQLite database, so they need neither Docker nor PostgreSQL. The tests in `tests_integration/` use real PostgreSQL and Redis; CI runs them (locally: set `RUN_INTEGRATION=1`, `DATABASE_URL` and `REDIS_URL`).
 
 ## Endpoints
 
@@ -87,5 +124,6 @@ List endpoints return `{ "items": [...], "total": N, "limit": L, "offset": O }`.
 - [x] Stage 2: PostgreSQL, Alembic migrations, matches and leaderboard, pagination, pytest
 - [x] Stage 3: Redis caching, rate limiting
 - [x] Stage 4: Celery background jobs, WebSocket live updates
-- [ ] Stage 5: Docker, GitHub Actions CI, AWS deployment
+- [x] Stage 5a: GitHub Actions CI, Docker image, PostgreSQL and Redis integration test
+- [ ] Stage 5b: AWS deployment
 - [ ] AI module: RAG question answering with pgvector
